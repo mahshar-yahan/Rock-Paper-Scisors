@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Matching Game</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .game-container {
+            max-width: 700px;
+            margin: 40px auto;
+            padding: 40px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+        
+        .word-display {
+            font-size: 3rem;
+            font-weight: bold;
+            letter-spacing: 15px;
+            color: #667eea;
+            margin: 30px 0;
+        }
+        
+        .letter-input {
+            width: 80px;
+            height: 80px;
+            font-size: 2.5rem;
+            text-align: center;
+            border: 3px solid #667eea;
+            border-radius: 10px;
+            text-transform: lowercase;
+        }
+        
+        .btn-submit {
+            font-size: 1.3rem;
+            padding: 12px 50px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        
+        .feedback {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+        }
+        
+        .level-badge {
+            font-size: 1.8rem;
+            padding: 10px 25px;
+            border-radius: 15px;
+        }
+        
+        .score-display {
+            font-size: 1.3rem;
+            font-weight: 600;
+        }
+        
+        .congratulations {
+            font-size: 2.5rem;
+            animation: bounce 1s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="game-container">
+        <h1 class="text-center mb-4">📝 Word Matching Game</h1>
+        
+        <!-- Score Display -->
+        <div class="text-center score-display mb-3">
+            Score: <span id="scoreDisplay" class="text-success">0</span> / <span id="totalQuestions">5</span>
+        </div>
+        
+        <!-- Level Badge -->
+        <div class="text-center mb-4">
+            <span class="badge bg-primary level-badge" id="levelBadge">Level 1</span>
+        </div>
+        
+        <!-- Game Area -->
+        <div id="gameArea" class="text-center">
+            <p class="text-muted mb-2">Fill in the missing letter:</p>
+            
+            <div class="word-display" id="wordDisplay">c_t</div>
+            
+            <input type="text" 
+                   class="letter-input" 
+                   id="letterInput" 
+                   maxlength="1" 
+                   autocomplete="off"
+                   autofocus>
+            
+            <div>
+                <button class="btn btn-primary btn-submit" onclick="checkAnswer()">Submit Answer</button>
+            </div>
+            
+            <div id="feedback" class="feedback" style="display: none;"></div>
+        </div>
+        
+        <!-- Level Transition -->
+        <div id="levelTransition" class="text-center" style="display: none;">
+            <h3 class="mb-4">🎉 Level 1 Complete!</h3>
+            <p class="mb-4">Ready for Level 2?</p>
+            <button class="btn btn-success btn-lg" onclick="goToLevel2()">Continue to Level 2</button>
+            <button class="btn btn-outline-danger btn-lg ms-2" onclick="endGame()">End Game</button>
+        </div>
+        
+        <!-- Game Complete -->
+        <div id="gameComplete" class="text-center" style="display: none;">
+            <div class="congratulations">🏆 Congratulations! 🏆</div>
+            <h3 class="mt-4 mb-3">You completed all levels!</h3>
+            <p class="lead">Final Score: <span id="finalScore" class="text-success fw-bold">0</span> / 5</p>
+            <button class="btn btn-primary btn-lg mt-3" onclick="restartGame()">Play Again</button>
+        </div>
+        
+        <!-- Game Ended Early -->
+        <div id="gameEnded" class="text-center" style="display: none;">
+            <h3 class="mb-4">Game Ended</h3>
+            <p class="lead">Final Score: <span id="endedScore" class="text-success fw-bold">0</span></p>
+            <button class="btn btn-primary btn-lg" onclick="restartGame()">Play Again</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Game data structure matching your C code
+    const gameData = {
+        level1: [
+            { word: 'c_t', answer: 'a', full: 'cat' },
+            { word: 'd_g', answer: 'o', full: 'dog' }
+        ],
+        level2: [
+            { word: 'f_g', answer: 'o', full: 'fog' },
+            { word: 't_ee', answer: 'r', full: 'tree' },
+            { word: 'a_r', answer: 'i', full: 'air' }
+        ]
+    };
+    
+    let currentLevel = 1;
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let currentQuestions = gameData.level1;
+    
+    function displayQuestion() {
+        const question = currentQuestions[currentQuestionIndex];
+        document.getElementById('wordDisplay').textContent = question.word;
+        document.getElementById('letterInput').value = '';
+        document.getElementById('letterInput').focus();
+        document.getElementById('feedback').style.display = 'none';
+    }
+    
+    function checkAnswer() {
+        const userAnswer = document.getElementById('letterInput').value.toLowerCase().trim();
+        const question = currentQuestions[currentQuestionIndex];
+        const feedback = document.getElementById('feedback');
+        
+        if (!userAnswer) {
+            feedback.textContent = '⚠️ Please enter a letter!';
+            feedback.className = 'feedback alert alert-warning';
+            feedback.style.display = 'block';
+            return;
+        }
+        
+        if (userAnswer === question.answer) {
+            feedback.textContent = `✅ Correct! The word is "${question.full}"`;
+            feedback.className = 'feedback alert alert-success';
+            score++;
+        } else {
+            feedback.textContent = `❌ Wrong! Correct letter was '${question.answer}' (${question.full})`;
+            feedback.className = 'feedback alert alert-danger';
+        }
+        
+        feedback.style.display = 'block';
+        document.getElementById('scoreDisplay').textContent = score;
+        
+        // Move to next question after delay
+        setTimeout(() => {
+            currentQuestionIndex++;
+            
+            if (currentQuestionIndex >= currentQuestions.length) {
+                if (currentLevel === 1) {
+                    showLevelTransition();
+                } else {
+                    showGameComplete();
+                }
+            } else {
+                displayQuestion();
+            }
+        }, 2000);
+    }
+    
+    function showLevelTransition() {
+        document.getElementById('gameArea').style.display = 'none';
+        document.getElementById('levelTransition').style.display = 'block';
+    }
+    
+    function goToLevel2() {
+        currentLevel = 2;
+        currentQuestions = gameData.level2;
+        currentQuestionIndex = 0;
+        
+        document.getElementById('levelBadge').textContent = 'Level 2';
+        document.getElementById('totalQuestions').textContent = '5';
+        document.getElementById('levelTransition').style.display = 'none';
+        document.getElementById('gameArea').style.display = 'block';
+        
+        displayQuestion();
+    }
+    
+    function showGameComplete() {
+        document.getElementById('gameArea').style.display = 'none';
+        document.getElementById('finalScore').textContent = score;
+        document.getElementById('gameComplete').style.display = 'block';
+    }
+    
+    function endGame() {
+        document.getElementById('levelTransition').style.display = 'none';
+        document.getElementById('endedScore').textContent = score;
+        document.getElementById('gameEnded').style.display = 'block';
+    }
+    
+    function restartGame() {
+        currentLevel = 1;
+        currentQuestionIndex = 0;
+        score = 0;
+        currentQuestions = gameData.level1;
+        
+        document.getElementById('levelBadge').textContent = 'Level 1';
+        document.getElementById('scoreDisplay').textContent = '0';
+        document.getElementById('totalQuestions').textContent = '5';
+        document.getElementById('gameComplete').style.display = 'none';
+        document.getElementById('gameEnded').style.display = 'none';
+        document.getElementById('gameArea').style.display = 'block';
+        
+        displayQuestion();
+    }
+    
+    // Allow Enter key to submit
+    document.addEventListener('DOMContentLoaded', function() {
+        document.getElementById('letterInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                checkAnswer();
+            }
+        });
+        
+        displayQuestion();
+    });
+</script>
+</body>
+</html>
